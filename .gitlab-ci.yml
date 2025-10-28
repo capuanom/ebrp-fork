@@ -1,0 +1,123 @@
+stages:
+  - build
+  - lint
+  - test
+  - deploy
+
+# Environment variables
+variables:
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+  SSH_URL: 'amber.socs.uoguelph.ca'
+  SSH_USER: 'socs'
+  GIT_URL: 'git@gitlab.socs.uoguelph.ca:cis3760f25/amber/yatdl.git'
+
+# Backend stages
+build-backend:
+  stage: build
+  image: eclipse-temurin:17-jdk
+  script:
+    - cd backend
+    - chmod +x gradlew
+    - ./gradlew assemble
+  artifacts:
+    paths:
+      - backend/build/
+      - backend/.gradle/
+      - backend/gradlew
+      - backend/gradle/
+    expire_in: 1 hour
+
+test-backend:
+  stage: test
+  image: eclipse-temurin:17-jdk
+  needs: [build-backend]
+  script:
+    - cd backend
+    - ./gradlew test
+  artifacts:
+    reports:
+      junit: backend/build/test-results/test/**/TEST-*.xml
+    paths:
+      - backend/build/reports/tests/
+    expire_in: 1 week
+  allow_failure: true
+
+lint-backend:
+  stage: lint
+  image: eclipse-temurin:17-jdk
+  needs: [build-backend]
+  script:
+    - chmod +x ./linter/backend.sh
+    - ./linter/backend.sh
+  artifacts:
+    paths:
+      - backend/build/reports/spotbugs/
+      - backend/build/reports/pmd/
+    expire_in: 1 week
+  # Sprint 2: Linters must pass!
+  # allow_failure: true
+
+# Frontend stages
+build-frontend:
+  stage: build
+  image: node:18
+  script:
+    - cd frontend
+    - npm install
+  artifacts:
+    paths:
+      - frontend/node_modules/
+    expire_in: 1 hour
+
+test-frontend:
+  stage: test
+  image: node:18
+  needs: [build-frontend]
+  script:
+    - cd frontend
+    - npm test -- --watchAll=false
+  allow_failure: true
+
+lint-frontend:
+  stage: lint
+  image: node:18
+  needs: [build-frontend]
+  script:
+    - chmod +x ./linter/frontend.sh
+    - ./linter/frontend.sh
+  # Sprint 2: Linters must pass!
+  # allow_failure: true
+
+deploy:
+  stage: deploy
+  image: ubuntu:22.04
+  # Setup SSH agent for deployment
+  before_script:
+    # Install SSH client
+    - apt-get update -y && apt-get install -y openssh-client
+    # Start ssh-agent
+    - eval $(ssh-agent -s)
+    # Decode the base64 key and add it
+    - echo "$SSH_PRIVATE_KEY_B64" | base64 -d | tr -d '\r' | ssh-add -
+    # Setup known_hosts
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - ssh-keyscan $SSH_URL >> ~/.ssh/known_hosts
+  script:
+    - |
+      ssh ${SSH_USER}@${SSH_URL} "
+        set -e
+        if [ ! -d yatdl ]; then
+          git clone ${GIT_URL} yatdl
+        fi
+        cd yatdl
+        git fetch
+        git checkout ${CI_COMMIT_SHA}
+        sudo docker compose -f compose.deploy.yaml down
+        sudo docker volume rm yatdl_mariadb_data
+        sudo docker compose -f compose.deploy.yaml up -d --build
+      "
+  when: manual
+  # Uncomment this when we only want deployments from the main/master branch
+  # only:
+  #   - main
