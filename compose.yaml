@@ -15,11 +15,23 @@ services: # Defines the services that make up the application
       - DB_DATABASE=template_db # The name of the database to use
       - DB_USER=root # The username for the database
       - DB_PASSWORD=pwd # The password for the database
+      - SPRING_DEVTOOLS_RESTART_ENABLED=true # Enable Spring DevTools for hot reload
     #Networks: The service is attached to spring-mysql and spring-react networks, enabling network communication with the MySQL and React services.
     networks: # Networks the Spring service is connected to
       - backend-database # Network for communicating with MySQL
       - backend-frontend # Network for communicating with the React service
     #command: /bin/sh -c "while true; do sleep 3600; done"
+
+    # Hot reloading for backend
+    develop:
+      watch:
+        - action: sync
+          path: ./backend/src
+          target: /app/src
+          ignore:
+            - target/
+        - action: rebuild
+          path: ./backend/pom.xml
   database: # The MySQL database service
     build: ./database # Builds the Docker image from the Dockerfile in the './mysql' directory
     #Environment Variables: Used to configure the MySQL server, like setting the root password (MYSQL_ROOT_PASSWORD) and specifying the database to create at startup (MYSQL_DATABASE).
@@ -40,8 +52,21 @@ services: # Defines the services that make up the application
       - "3000:3000" # Exposes port 3000 on the host and maps it to port 3000 in the container
     environment: # Environment variable for the React service
       - BACKEND_PROXY=http://backend:8080 # The URL to the backend Spring service
+      - CHOKIDAR_USEPOLLING=true # Enable polling for file watching on Windows
     networks: # Network the React service is connected to
       - backend-frontend # Network for communicating with the Spring service
+
+    # Hot reloading the frontend
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend/src
+          target: /usr/src/app/src
+        - action: sync
+          path: ./frontend/public
+          target: /usr/src/app/public
+        - action: rebuild
+          path: ./frontend/package.json
 
 volumes:
   mariadb_data: # Defines a named volume 'mariadb_data' for the MySQL service to use for data persistence

@@ -9,7 +9,7 @@ variables:
   GRADLE_OPTS: '-Dorg.gradle.daemon=false'
   SSH_URL: 'amber.socs.uoguelph.ca'
   SSH_USER: 'socs'
-  GIT_URL: 'git@gitlab.socs.uoguelph.ca:cis3760f25/amber/yatdl.git'
+  GIT_URL: 'git@gitlab.socs.uoguelph.ca:cis3760f25/amber/ebrp.git'
 
 # Backend stages
 build-backend:
@@ -107,14 +107,15 @@ deploy:
     - |
       ssh ${SSH_USER}@${SSH_URL} "
         set -e
-        if [ ! -d yatdl ]; then
-          git clone ${GIT_URL} yatdl
+        if [ ! -d ebrp ]; then
+          git clone ${GIT_URL} ebrp
         fi
-        cd yatdl
+        cd ebrp
         git fetch
         git checkout ${CI_COMMIT_SHA}
+        chmod +x backend/gradlew
         sudo docker compose -f compose.deploy.yaml down
-        sudo docker volume rm yatdl_mariadb_data
+        sudo docker volume rm ebrp_mariadb_data || true
         sudo docker compose -f compose.deploy.yaml up -d --build
       "
   when: manual
