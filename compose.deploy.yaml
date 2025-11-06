@@ -68,6 +68,23 @@ services:
     ports:
       - "3306:3306" # Exposes port 3306 on the host and maps it to port 3306 in the container
 
+  ingester:
+    # The Python ingester service for populating the database
+    build: ./ingester # Builds the Docker image from the Dockerfile in the './ingester' directory
+    environment:
+      # Environment variables for the ingester service
+      - DB_HOST=database # Database host (service name in docker-compose)
+      - DB_PORT=3306 # Database port
+      - DB_DATABASE=template_db # The name of the database to populate
+      - DB_USER=root # The username for the database
+      - DB_PASSWORD=pwd # The password for the database
+    depends_on:
+      - database # Ensures database starts before ingester
+    networks:
+      # Network the ingester service is connected to
+      - backend-database # Network for communicating with the database service
+    restart: "no" # Run once and exit (use "on-failure" to retry on errors)
+
   frontend:
     # The React frontend service
     build: ./frontend # Builds the Docker image from the Dockerfile in the './react' directory
