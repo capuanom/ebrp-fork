@@ -1,8 +1,24 @@
-use template_db;
+CREATE TABLE IF NOT EXISTS raw_transactions(
+    Invoice VARCHAR(255),
+    StockCode VARCHAR(255),
+    Description TEXT,
+    Quantity INT,
+    InvoiceDate VARCHAR(255),
+    Price FLOAT,
+    CustomerID INT,
+    Country TEXT
+);
 
-create table if not exists note
-(
-    id int auto_increment comment 'Primary Key'
-        primary key,
-    text varchar(255) null,
+CREATE TABLE IF NOT EXISTS clean_transactions(
+    Invoice VARCHAR(255),
+    StockCode VARCHAR(255),
+    Description TEXT,
+    Quantity INT,
+    Year INT,
+    Month INT,
+    Day INT,
+    Time INT,
+    Price FLOAT,
+    CustomerID INT,
+    Country TEXT
 );
