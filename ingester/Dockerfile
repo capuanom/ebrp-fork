@@ -23,11 +23,10 @@ RUN poetry config virtualenvs.create false
 RUN poetry install --no-interaction --no-ansi --no-root 
 
 # Copy the application code
-COPY DataIngestor.py .
-COPY data/ ./data/ 
+COPY ingester ./ingester
 
 # Install the project itself
 RUN poetry install --no-interaction --no-ansi --only-root
 
 # Run the ingester
-CMD ["python", "-m", "DataIngestor"]
+CMD ["python", "-m", "ingester.main"]
