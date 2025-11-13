@@ -35,7 +35,8 @@ services:
           ignore:
             - target/
         - action: rebuild
-          path: ./backend/pom.xml
+          # path: ./backend/pom.xml
+          path: ./backend/build.gradle
   database:
     # The MySQL database service
     build: ./database # Builds the Docker image from the Dockerfile in the './mysql' directory
@@ -62,6 +63,7 @@ services:
       - DB_HOST=database # Database host (service name in docker-compose)
       - DB_PORT=3306 # Database port
       - DB_DATABASE=template_db # The name of the database to populate
+      - DB_NAME=template_db
       - DB_USER=root # The username for the database
       - DB_PASSWORD=pwd # The password for the database
     depends_on:
@@ -70,6 +72,10 @@ services:
       # Network the ingester service is connected to
       - backend-database # Network for communicating with the database service
     restart: "no" # Run once and exit (use "on-failure" to retry on errors)
+    volumes:
+      - ./data:/data
+      - ./database/scripts:/app/sql:ro
+    
 
     # Hot reloading for ingester during development
     develop:
