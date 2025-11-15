@@ -3,9 +3,7 @@ import pandas as pd
 from unittest.mock import patch, MagicMock
 from DataIngestor import DataIngestor, RawData, CleanData
 
-# ------------------------------------
-# TEST: manual_date_parse()
-# ------------------------------------
+
 def test_manual_date_parse_valid():
     ingestor = DataIngestor("sqlite:///:memory:")
     result = ingestor.manual_date_parse("2010-10-27 12:19:00")
@@ -25,9 +23,6 @@ def test_manual_date_parse_invalid():
     assert result is None
 
 
-# ------------------------------------
-# TEST: process_row_for_raw()
-# ------------------------------------
 def test_process_row_for_raw():
     ingestor = DataIngestor("sqlite:///:memory:")
 
@@ -49,9 +44,6 @@ def test_process_row_for_raw():
     assert result["Price"] == 2.5
 
 
-# ------------------------------------
-# TEST: process_row_for_clean()
-# ------------------------------------
 def test_process_row_for_clean():
     ingestor = DataIngestor("sqlite:///:memory:")
 
@@ -93,14 +85,10 @@ def test_process_row_for_clean_bad_date():
     assert result is None
 
 
-# ------------------------------------
-# TEST: ingest_data() end-to-end (mocked)
-# NO real Excel, NO real DB, NO disk writes
-# ------------------------------------
 @patch("DataIngestor.pd.read_excel")
 @patch("DataIngestor.pd.DataFrame.to_sql")
 def test_ingest_data_mocked(to_sql_mock, read_excel_mock):
-    # --- Fake sheet data ---
+
     fake_df = pd.DataFrame([
         {
             "Invoice": "1",
@@ -122,4 +110,4 @@ def test_ingest_data_mocked(to_sql_mock, read_excel_mock):
 
     assert result is True
     assert read_excel_mock.called
-    assert to_sql_mock.call_count == 2   # raw + clean tables
+    assert to_sql_mock.call_count == 2 
