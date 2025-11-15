@@ -11,6 +11,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,7 +55,8 @@ public class RfmServiceImplTest {
         when(transactionRepository.findMaxTransactionDate()).thenReturn(20230410); // 2023-04-10
 
         // Act
-        RfmResponse response = rfmService.calculateAllCustomersRfm();
+        Pageable pageable = PageRequest.of(0, 20);
+        RfmResponse response = rfmService.calculateAllCustomersRfm(pageable);
 
         // Assert
         assertNotNull(response);
@@ -117,7 +120,8 @@ public class RfmServiceImplTest {
         when(transactionRepository.findMaxTransactionDate()).thenReturn(20230410);
 
         // Act
-        RfmResponse response = rfmService.calculateFilteredRfm(filter);
+        Pageable pageable = PageRequest.of(0, 20);
+        RfmResponse response = rfmService.calculateFilteredRfm(filter, pageable);
 
         // Assert
         assertNotNull(response);
@@ -144,7 +148,8 @@ public class RfmServiceImplTest {
         when(transactionRepository.findMaxTransactionDate()).thenReturn(20230410);
 
         // Act
-        RfmResponse response = rfmService.calculateFilteredRfm(filter);
+        Pageable pageable = PageRequest.of(0, 20);
+        RfmResponse response = rfmService.calculateFilteredRfm(filter, pageable);
 
         // Assert
         assertNotNull(response);
@@ -182,11 +187,11 @@ public class RfmServiceImplTest {
 
     @Test
     public void testRfmMetrics_AtRiskCustomer() {
-        // Low recency (180 days = score 2), but good frequency and monetary
-        RfmMetrics metrics = new RfmMetrics(12345L, "UK", 180, 25, 3000.0);
+        // Low recency (200 days = score 1), but good frequency and monetary
+        RfmMetrics metrics = new RfmMetrics(12345L, "UK", 200, 15, 1500.0);
 
-        assertTrue(metrics.getCustomerSegment().equals("At Risk") ||
-                metrics.getCustomerSegment().equals("Need Attention"));
+        // With rScore=1, fScore=3, mScore=3, should match "At Risk" condition
+        assertEquals("At Risk", metrics.getCustomerSegment());
     }
 
     @Test
