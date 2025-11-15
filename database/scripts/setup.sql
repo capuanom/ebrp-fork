@@ -1,4 +1,8 @@
-CREATE TABLE IF NOT EXISTS raw_transactions(
+DROP TABLE IF EXISTS raw_transactions;
+DROP TABLE IF EXISTS clean_transactions;
+
+CREATE TABLE raw_transactions(
+    id INT AUTO_INCREMENT PRIMARY KEY,
     Invoice VARCHAR(255),
     StockCode VARCHAR(255),
     Description TEXT,
@@ -6,10 +10,12 @@ CREATE TABLE IF NOT EXISTS raw_transactions(
     InvoiceDate VARCHAR(255),
     Price FLOAT,
     CustomerID INT,
-    Country TEXT
+    Country VARCHAR(255),
+    INDEX idx_customer_id (CustomerID)
 );
 
-CREATE TABLE IF NOT EXISTS clean_transactions(
+CREATE TABLE clean_transactions(
+    id INT AUTO_INCREMENT PRIMARY KEY,
     Invoice VARCHAR(255),
     StockCode VARCHAR(255),
     Description TEXT,
@@ -20,5 +26,8 @@ CREATE TABLE IF NOT EXISTS clean_transactions(
     Time INT,
     Price FLOAT,
     CustomerID INT,
-    Country TEXT
+    Country VARCHAR(255),
+    INDEX idx_customer_id (CustomerID),
+    INDEX idx_customer_country (CustomerID, Country),
+    INDEX idx_date (Year, Month, Day)
 );
