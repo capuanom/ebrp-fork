@@ -19,11 +19,12 @@ COPY pyproject.toml ./
 # Configure poetry to not create virtual environments (not needed in container)
 RUN poetry config virtualenvs.create false
 
-# Install dependencies
-RUN poetry install --no-interaction --no-ansi --no-root --only main
+# Install dependencies INCLUDING DEV DEPENDENCIES (pytest)
+RUN poetry install --no-interaction --no-ansi --no-root  # REMOVE --only main
 
-# Copy the application code
+# Copy the application code AND TESTS
 COPY DataIngestor.py .
+COPY tests/ ./tests/
 COPY data/ ./data/ 
 
 # Install the project itself

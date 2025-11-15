@@ -17,6 +17,7 @@ sqlalchemy = "^2.0.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.0"
+pytest-mock = "^3.12"
 
 [build-system]
 requires = ["poetry-core"]
