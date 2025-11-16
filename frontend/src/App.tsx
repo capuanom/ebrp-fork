@@ -1,6 +1,6 @@
 import './index.css';
 import { useEffect, useState } from 'react';
-
+import RFMExport from './exportcsv';
 function App() {
   const [apiStatus, setApiStatus] = useState<string>('Checking API...');
 
@@ -190,6 +190,8 @@ function App() {
             textAlign: 'center',
           }}
         >
+          <RFMExport/>
+          
           <p style={{ fontSize: '16px', marginBottom: '10px' }}>
             <strong>API Status:</strong> {apiStatus}
           </p>
