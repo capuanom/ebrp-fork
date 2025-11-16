@@ -112,11 +112,24 @@ deploy:
         fi
         cd ebrp
         git fetch
+        # Reset any local changes before checkout
+        git reset --hard
+        git clean -fd
         git checkout ${CI_COMMIT_SHA}
         chmod +x backend/gradlew
+        
+        # Stop services but preserve database volume
+        echo 'Stopping services (database volume will be preserved)...'
         sudo docker compose -f compose.deploy.yaml down
-        sudo docker volume rm ebrp_mariadb_data || true
+        
+        # Rebuild and restart services
+        # Ingester will automatically skip if data already exists
+        echo 'Starting services...'
         sudo docker compose -f compose.deploy.yaml up -d --build
+        
+        # Clean up old Docker images to save space (only old ones)
+        sudo docker system prune -af --filter 'until=24h'
+        sudo docker image prune -af --filter 'until=24h'
       "
   when: manual
   # Uncomment this when we only want deployments from the main/master branch

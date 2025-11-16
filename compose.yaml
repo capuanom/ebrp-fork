@@ -97,7 +97,6 @@ services:
     restart: 'no' # Run once and exit (use "on-failure" to retry on errors)
     volumes:
       - ./data:/data
-      - ./database/scripts:/app/sql:ro
 
     # Hot reloading for ingester during development
     develop:
