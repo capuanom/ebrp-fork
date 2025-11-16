@@ -18,6 +18,7 @@ sqlalchemy = "^2.0.0"
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.0"
 pytest-cov = "^4.1.0"
+pytest-mock = "^3.12"
 
 [tool.poetry.scripts]
 ingester = "ingester.__main__:main"

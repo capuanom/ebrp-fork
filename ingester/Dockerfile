@@ -24,6 +24,7 @@ RUN poetry install --no-interaction --no-ansi --no-root
 
 # Copy the application code
 COPY DataIngestor.py .
+COPY tests/ ./tests/
 COPY data/ ./data/ 
 
 # Install the project itself
