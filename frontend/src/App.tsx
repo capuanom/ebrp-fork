@@ -7,7 +7,8 @@ function App() {
   // Make API calls to demonstrate backend connectivity
   useEffect(() => {
     const testBackendAPI = async () => {
-      const backendUrl = process.env.BACKEND_PROXY || 'http://localhost:8080';
+      const backendUrl =
+        process.env.REACT_APP_BACKEND_PROXY || 'http://localhost:8080';
 
       try {
         console.log('=== Testing Backend API ===');

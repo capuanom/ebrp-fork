@@ -24,10 +24,24 @@ RUN poetry install --no-interaction --no-ansi --no-root
 
 # Copy the application code
 COPY DataIngestor.py .
+COPY check_data_exists.py .
+COPY tests/ ./tests/
 COPY data/ ./data/ 
 
 # Install the project itself
 RUN poetry install --no-interaction --no-ansi --only-root
 
-# Run the ingester
-CMD ["python", "-m", "DataIngestor"]
+# Create entrypoint script for conditional ingestion
+RUN echo '#!/bin/bash\n\
+echo "Checking if data already exists in database..."\n\
+if python check_data_exists.py; then\n\
+  echo "Data already exists. Skipping ingestion."\n\
+else\n\
+  echo "Database is empty. Running data ingestion..."\n\
+  python -m DataIngestor\n\
+  echo "Data ingestion completed!"\n\
+fi\n\
+' > /app/entrypoint.sh && chmod +x /app/entrypoint.sh
+
+# Run the conditional ingester
+CMD ["/app/entrypoint.sh"]
