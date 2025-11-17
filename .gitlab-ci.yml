@@ -64,25 +64,23 @@ build-frontend:
   script:
     - cd frontend
     - npm install
-  artifacts:
-    paths:
-      - frontend/node_modules/
-    expire_in: 1 hour
 
 test-frontend:
   stage: test
   image: node:18
-  needs: [build-frontend]
   script:
     - cd frontend
+    - npm install
     - npm test -- --watchAll=false
   allow_failure: true
 
 lint-frontend:
   stage: lint
   image: node:18
-  needs: [build-frontend]
   script:
+    - cd frontend
+    - npm install
+    - cd ..
     - chmod +x ./linter/frontend.sh
     - ./linter/frontend.sh
   # Sprint 2: Linters must pass!
