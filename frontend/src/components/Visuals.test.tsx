@@ -1,4 +1,6 @@
+import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
 import Visuals from './Visuals';
 
 // Simple mock dataset matching your Customer type
@@ -28,7 +30,7 @@ describe('Visuals page', () => {
     // Mock global fetch for the two calls in useEffect:
     // 1) /api/rfm/countries
     // 2) /api/rfm/customers
-    global.fetch = jest
+    global.fetch = vi
       .fn()
       // First call: countries
       .mockResolvedValueOnce({
@@ -43,7 +45,7 @@ describe('Visuals page', () => {
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('loads data and shows charts and export section', async () => {

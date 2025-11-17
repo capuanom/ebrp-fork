@@ -14,11 +14,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,12 +47,17 @@ public class RfmServiceImplTest {
 
     @Test
     public void testCalculateAllCustomersRfm() {
-        // Arrange
-        List<Long> customerIds = Arrays.asList(12345L, 67890L);
-        when(transactionRepository.findAllCustomerIds()).thenReturn(customerIds);
-        when(transactionRepository.findByCustomerId(12345L)).thenReturn(sampleTransactions);
-        when(transactionRepository.findByCustomerId(67890L)).thenReturn(sampleTransactions);
+        // Arrange - Mock the new optimized query methods
+        when(transactionRepository.countDistinctCustomers()).thenReturn(2L);
         when(transactionRepository.findMaxTransactionDate()).thenReturn(20230410); // 2023-04-10
+
+        // Mock the aggregated result rows: customerId, country, maxDateInt,
+        // transactionCount, totalAmount
+        Object[] row1 = { 12345L, "United Kingdom", 20230310, 3, 140.0 };
+        Object[] row2 = { 67890L, "United Kingdom", 20230310, 3, 140.0 };
+        List<Object[]> results = Arrays.asList(row1, row2);
+
+        when(transactionRepository.calculateRfmMetricsPaginated(20, 0)).thenReturn(results);
 
         // Act
         Pageable pageable = PageRequest.of(0, 20);
@@ -62,7 +67,8 @@ public class RfmServiceImplTest {
         assertNotNull(response);
         assertEquals(2, response.getTotalCustomers());
         assertEquals(2, response.getCustomers().size());
-        verify(transactionRepository, times(1)).findAllCustomerIds();
+        verify(transactionRepository, times(1)).countDistinctCustomers();
+        verify(transactionRepository, times(1)).calculateRfmMetricsPaginated(20, 0);
     }
 
     @Test
@@ -113,11 +119,15 @@ public class RfmServiceImplTest {
         RfmFilterRequest filter = new RfmFilterRequest();
         filter.setCountry("United Kingdom");
 
-        List<Long> customerIds = Arrays.asList(12345L);
-        when(transactionRepository.findCustomerIdsByCountry("United Kingdom")).thenReturn(customerIds);
-        when(transactionRepository.findByCustomerIdAndCountry(12345L, "United Kingdom"))
-                .thenReturn(sampleTransactions);
+        when(transactionRepository.countDistinctCustomersByCountry("United Kingdom")).thenReturn(1L);
         when(transactionRepository.findMaxTransactionDate()).thenReturn(20230410);
+
+        // Mock the aggregated result
+        Object[] row = new Object[] { 12345L, "United Kingdom", 20230310, 3, 140.0 };
+        List<Object[]> results = new ArrayList<>();
+        results.add(row);
+        when(transactionRepository.calculateRfmMetricsByCountryPaginated("United Kingdom", 20, 0))
+                .thenReturn(results);
 
         // Act
         Pageable pageable = PageRequest.of(0, 20);
@@ -127,6 +137,7 @@ public class RfmServiceImplTest {
         assertNotNull(response);
         assertEquals(1, response.getTotalCustomers());
         assertTrue(response.getAppliedFilters().contains("United Kingdom"));
+        verify(transactionRepository, times(1)).countDistinctCustomersByCountry("United Kingdom");
     }
 
     @Test
@@ -140,12 +151,18 @@ public class RfmServiceImplTest {
         filter.setEndMonth(12);
         filter.setEndDay(31);
 
-        List<Long> customerIds = Arrays.asList(12345L);
-        when(transactionRepository.findAllCustomerIds()).thenReturn(customerIds);
-        when(transactionRepository.findCustomerTransactionsInDateRange(
-                eq(12345L), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt()))
-                .thenReturn(sampleTransactions);
+        int startDate = 20230101;
+        int endDate = 20231231;
+
+        when(transactionRepository.countDistinctCustomersByDateRange(startDate, endDate)).thenReturn(1L);
         when(transactionRepository.findMaxTransactionDate()).thenReturn(20230410);
+
+        // Mock the aggregated result
+        Object[] row = new Object[] { 12345L, "United Kingdom", 20230310, 3, 140.0 };
+        List<Object[]> results = new ArrayList<>();
+        results.add(row);
+        when(transactionRepository.calculateRfmMetricsByDateRangePaginated(startDate, endDate, 20, 0))
+                .thenReturn(results);
 
         // Act
         Pageable pageable = PageRequest.of(0, 20);
@@ -154,6 +171,7 @@ public class RfmServiceImplTest {
         // Assert
         assertNotNull(response);
         assertTrue(response.getAppliedFilters().contains("Date Range"));
+        verify(transactionRepository, times(1)).countDistinctCustomersByDateRange(startDate, endDate);
     }
 
     @Test

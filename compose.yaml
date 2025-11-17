@@ -111,7 +111,7 @@ services:
       - '3000:3000' # Exposes port 3000 on the host and maps it to port 3000 in the container
     environment:
       # Environment variable for the React service
-      - BACKEND_PROXY=http://backend:8080 # The URL to the backend Spring service
+      - REACT_APP_BACKEND_PROXY=http://backend:8080 # The URL to the backend Spring service
       - CHOKIDAR_USEPOLLING=true # Enable polling for file watching on Windows
     networks:
       # Network the React service is connected to

@@ -22,21 +22,23 @@ public class RfmServiceImpl implements RfmService {
 
     @Override
     public RfmResponse calculateAllCustomersRfm(Pageable pageable) {
-        List<Long> allCustomerIds = transactionRepository.findAllCustomerIds();
-
-        // Calculate total elements and pages
-        long totalElements = allCustomerIds.size();
+        // Get total count efficiently
+        long totalElements = transactionRepository.countDistinctCustomers();
         int totalPages = (int) Math.ceil((double) totalElements / pageable.getPageSize());
 
-        // Get paginated customer IDs
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), allCustomerIds.size());
-        List<Long> paginatedCustomerIds = allCustomerIds.subList(start, end);
+        // Get RFM metrics directly from database with aggregation
+        List<Object[]> results = transactionRepository.calculateRfmMetricsPaginated(
+                pageable.getPageSize(),
+                (int) pageable.getOffset());
 
-        // Calculate RFM for paginated customers
+        // Get reference date once for recency calculation
+        Integer maxDateInt = transactionRepository.findMaxTransactionDate();
+        LocalDate referenceDate = parseDate(maxDateInt);
+
+        // Convert results to RfmMetrics
         List<RfmMetrics> rfmMetrics = new ArrayList<>();
-        for (Long customerId : paginatedCustomerIds) {
-            RfmMetrics metrics = calculateCustomerRfm(customerId);
+        for (Object[] row : results) {
+            RfmMetrics metrics = convertToRfmMetrics(row, referenceDate);
             if (metrics != null) {
                 rfmMetrics.add(metrics);
             }
@@ -48,28 +50,61 @@ public class RfmServiceImpl implements RfmService {
 
     @Override
     public RfmResponse calculateFilteredRfm(RfmFilterRequest filterRequest, Pageable pageable) {
-        List<Long> allCustomerIds;
+        boolean hasDateFilter = filterRequest.getStartYear() != null && filterRequest.getEndYear() != null;
+        boolean hasCountryFilter = filterRequest.getCountry() != null && !filterRequest.getCountry().isEmpty();
 
-        // Filter by country if specified
-        if (filterRequest.getCountry() != null && !filterRequest.getCountry().isEmpty()) {
-            allCustomerIds = transactionRepository.findCustomerIdsByCountry(filterRequest.getCountry());
+        // Get total count efficiently based on filters
+        long totalElements;
+        List<Object[]> results;
+
+        // Get reference date once for recency calculation
+        Integer maxDateInt = transactionRepository.findMaxTransactionDate();
+        LocalDate referenceDate = parseDate(maxDateInt);
+
+        if (hasDateFilter && hasCountryFilter) {
+            int startDate = calculateDateInt(
+                    filterRequest.getStartYear(),
+                    filterRequest.getStartMonth() != null ? filterRequest.getStartMonth() : 1,
+                    filterRequest.getStartDay() != null ? filterRequest.getStartDay() : 1);
+            int endDate = calculateDateInt(
+                    filterRequest.getEndYear(),
+                    filterRequest.getEndMonth() != null ? filterRequest.getEndMonth() : 12,
+                    filterRequest.getEndDay() != null ? filterRequest.getEndDay() : 31);
+            totalElements = transactionRepository.countDistinctCustomersByCountryAndDateRange(
+                    filterRequest.getCountry(), startDate, endDate);
+            results = transactionRepository.calculateRfmMetricsByCountryAndDateRangePaginated(
+                    filterRequest.getCountry(), startDate, endDate,
+                    pageable.getPageSize(), (int) pageable.getOffset());
+        } else if (hasDateFilter) {
+            int startDate = calculateDateInt(
+                    filterRequest.getStartYear(),
+                    filterRequest.getStartMonth() != null ? filterRequest.getStartMonth() : 1,
+                    filterRequest.getStartDay() != null ? filterRequest.getStartDay() : 1);
+            int endDate = calculateDateInt(
+                    filterRequest.getEndYear(),
+                    filterRequest.getEndMonth() != null ? filterRequest.getEndMonth() : 12,
+                    filterRequest.getEndDay() != null ? filterRequest.getEndDay() : 31);
+            totalElements = transactionRepository.countDistinctCustomersByDateRange(startDate, endDate);
+            results = transactionRepository.calculateRfmMetricsByDateRangePaginated(
+                    startDate, endDate,
+                    pageable.getPageSize(), (int) pageable.getOffset());
+        } else if (hasCountryFilter) {
+            totalElements = transactionRepository.countDistinctCustomersByCountry(filterRequest.getCountry());
+            results = transactionRepository.calculateRfmMetricsByCountryPaginated(
+                    filterRequest.getCountry(),
+                    pageable.getPageSize(), (int) pageable.getOffset());
         } else {
-            allCustomerIds = transactionRepository.findAllCustomerIds();
+            totalElements = transactionRepository.countDistinctCustomers();
+            results = transactionRepository.calculateRfmMetricsPaginated(
+                    pageable.getPageSize(), (int) pageable.getOffset());
         }
 
-        // Calculate total elements and pages
-        long totalElements = allCustomerIds.size();
         int totalPages = (int) Math.ceil((double) totalElements / pageable.getPageSize());
 
-        // Get paginated customer IDs
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), allCustomerIds.size());
-        List<Long> paginatedCustomerIds = allCustomerIds.subList(start, end);
-
-        // Calculate RFM for paginated customers
+        // Convert results to RfmMetrics
         List<RfmMetrics> rfmMetrics = new ArrayList<>();
-        for (Long customerId : paginatedCustomerIds) {
-            RfmMetrics metrics = calculateCustomerRfm(customerId, filterRequest);
+        for (Object[] row : results) {
+            RfmMetrics metrics = convertToRfmMetrics(row, referenceDate);
             if (metrics != null) {
                 rfmMetrics.add(metrics);
             }
@@ -232,5 +267,53 @@ public class RfmServiceImpl implements RfmService {
         }
 
         return filters.isEmpty() ? "None" : String.join(", ", filters);
+    }
+
+    /**
+     * Convert database result row to RfmMetrics object
+     * Row format: customerId, country, maxDateInt, transactionCount, totalAmount
+     */
+    private RfmMetrics convertToRfmMetrics(Object[] row, LocalDate referenceDate) {
+        if (row == null || row.length < 5) {
+            return null;
+        }
+
+        try {
+            Long customerId = ((Number) row[0]).longValue();
+            String country = (String) row[1];
+            Integer maxDateInt = ((Number) row[2]).intValue();
+            Integer frequency = ((Number) row[3]).intValue();
+            Double monetary = ((Number) row[4]).doubleValue();
+
+            // Calculate recency from maxDateInt
+            LocalDate lastPurchaseDate = parseDate(maxDateInt);
+            Integer recency = (int) ChronoUnit.DAYS.between(lastPurchaseDate, referenceDate);
+
+            return new RfmMetrics(customerId, country, recency, frequency, monetary);
+        } catch (Exception e) {
+            // Log error and skip this record
+            System.err.println("Error converting row to RfmMetrics: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Parse date integer (YYYYMMDD format) to LocalDate
+     */
+    private LocalDate parseDate(Integer dateInt) {
+        if (dateInt == null) {
+            return LocalDate.now();
+        }
+        int year = dateInt / 10000;
+        int month = (dateInt % 10000) / 100;
+        int day = dateInt % 100;
+        return LocalDate.of(year, month, day);
+    }
+
+    /**
+     * Calculate date integer in YYYYMMDD format
+     */
+    private int calculateDateInt(Integer year, Integer month, Integer day) {
+        return year * 10000 + month * 100 + day;
     }
 }
