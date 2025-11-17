@@ -24,8 +24,6 @@ describe('App routing', () => {
 
     render(<App />);
 
-    expect(
-      screen.getByText(/RFM Visualizations/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/RFM Visualizations/i)).toBeInTheDocument();
   });
 });

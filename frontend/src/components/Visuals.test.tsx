@@ -50,9 +50,7 @@ describe('Visuals page', () => {
     render(<Visuals />);
 
     // Basic heading
-    expect(
-      screen.getByText(/RFM Visualizations/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/RFM Visualizations/i)).toBeInTheDocument();
 
     // Wait for data-dependent UI to appear
     await waitFor(() =>
@@ -67,9 +65,7 @@ describe('Visuals page', () => {
     ).toBeInTheDocument();
 
     // Export component text (uses current filtered customers)
-    expect(
-      screen.getByText(/customers loaded/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/customers loaded/i)).toBeInTheDocument();
 
     // Country dropdown options from mocked /countries
     expect(

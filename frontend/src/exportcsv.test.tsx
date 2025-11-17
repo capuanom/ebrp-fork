@@ -22,8 +22,6 @@ describe('RFMExport', () => {
     expect(
       screen.getByRole('button', { name: /Export CSV/i })
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/1 customers loaded/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/1 customers loaded/i)).toBeInTheDocument();
   });
 });
