@@ -3,6 +3,10 @@
 
 version: '3.8' # Specifies the Docker Compose file version which determines the features available
 
+# Server Statistics:
+# Total Memory: 1.939GiB
+# Total CPUs: 1
+
 #This section defines the containers that make up your application. Each service represents a container with its configuration
 services:
   # Defines the services that make up the application
@@ -49,6 +53,8 @@ services:
       # Networks the Spring service is connected to
       - backend-database # Network for communicating with MySQL
       - backend-frontend # Network for communicating with the React service
+      - swag-frontend # Network for NGINX reverse proxy to communicate with backend
+    restart: unless-stopped
     #command: /bin/sh -c "while true; do sleep 3600; done"
   database:
     # The MySQL database service
@@ -104,6 +110,10 @@ services:
       # Network the ingester service is connected to
       - backend-database # Network for communicating with the database service
     restart: 'no' # Run once and exit (use "on-failure" to retry on errors)
+    deploy:
+      resources:
+        limits:
+          memory: 1536M # Increased for large dataset processing
 
   frontend:
     # The React frontend service

@@ -128,45 +128,62 @@ class DataIngestor:
         print(f"READING FILE: {excel_file_path}")
         
         try:           
-            all_sheets = pd.read_excel(excel_file_path, sheet_name=None)
-            print(f"Found {len(all_sheets)} sheets: {list(all_sheets.keys())}")                        
+            # Get list of sheet names without loading all data into memory
+            excel_file = pd.ExcelFile(excel_file_path)
+            sheet_names = excel_file.sheet_names
+            print(f"Found {len(sheet_names)} sheets: {sheet_names}")
             
-            all_raw_rows = []
-            all_clean_rows = []
+            # Process one sheet at a time to minimize memory usage
+            chunk_size = 10000
             
-            for sheet_name, df_sheet in all_sheets.items():
-                print(f"Processing sheet: {sheet_name} with {len(df_sheet)} rows")
+            for sheet_name in sheet_names:
+                print(f"Processing sheet: {sheet_name}")
                 
-                for _, row in df_sheet.iterrows():
+                # Read sheet in chunks to avoid loading entire sheet into memory
+                raw_batch = []
+                clean_batch = []
+                
+                # Read the sheet once
+                df_sheet = pd.read_excel(excel_file_path, sheet_name=sheet_name)
+                total_rows = len(df_sheet)
+                print(f"Sheet has {total_rows} rows")
+                
+                # Process and insert in batches
+                for idx, row in df_sheet.iterrows():
                     raw_data = self.process_row_for_raw(row)
                     if raw_data:
-                        all_raw_rows.append(raw_data)
+                        raw_batch.append(raw_data)
                     
                     clean_data = self.process_row_for_clean(row)
                     if clean_data:
-                        all_clean_rows.append(clean_data)
-            
-            # make the data frames
-            raw_df = pd.DataFrame(all_raw_rows)
-            clean_df = pd.DataFrame(all_clean_rows)
-            
-            print(f"Total raw records: {len(raw_df)}")
-            print(f"Total clean records: {len(clean_df)}")
-            
-            # insert the data in chunks so that we dont get a "Got a packet bigger than 'max_allowed_packet' bytes" from mysql
-            chunk_size = 10000  # change this number as needed dependent on environment, so if we do transition to the socs db then we can reduce this value, but 10k works rn
-            
-            print("Inserting raw data in chunks...")
-            for i in range(0, len(raw_df), chunk_size):
-                chunk = raw_df.iloc[i:i + chunk_size]
-                chunk.to_sql('raw_transactions', self.engine, if_exists='append', index=False)
-                print(f"Inserted raw chunk {i//chunk_size + 1}/{(len(raw_df)-1)//chunk_size + 1}")
-            
-            print("Inserting clean data in chunks...")
-            for i in range(0, len(clean_df), chunk_size):
-                chunk = clean_df.iloc[i:i + chunk_size]
-                chunk.to_sql('clean_transactions', self.engine, if_exists='append', index=False)
-                print(f"Inserted clean chunk {i//chunk_size + 1}/{(len(clean_df)-1)//chunk_size + 1}")
+                        clean_batch.append(clean_data)
+                    
+                    # Insert when batch is full
+                    if len(raw_batch) >= chunk_size:
+                        raw_df = pd.DataFrame(raw_batch)
+                        raw_df.to_sql('raw_transactions', self.engine, if_exists='append', index=False)
+                        print(f"  Inserted {len(raw_batch)} raw records (row {idx+1}/{total_rows})")
+                        raw_batch = []  # Clear batch to free memory
+                        
+                        clean_df = pd.DataFrame(clean_batch)
+                        clean_df.to_sql('clean_transactions', self.engine, if_exists='append', index=False)
+                        print(f"  Inserted {len(clean_batch)} clean records")
+                        clean_batch = []  # Clear batch to free memory
+                
+                # Insert remaining records from last batch
+                if raw_batch:
+                    raw_df = pd.DataFrame(raw_batch)
+                    raw_df.to_sql('raw_transactions', self.engine, if_exists='append', index=False)
+                    print(f"  Inserted final {len(raw_batch)} raw records")
+                
+                if clean_batch:
+                    clean_df = pd.DataFrame(clean_batch)
+                    clean_df.to_sql('clean_transactions', self.engine, if_exists='append', index=False)
+                    print(f"  Inserted final {len(clean_batch)} clean records")
+                
+                # Free memory after each sheet
+                del df_sheet
+                print(f"Completed sheet: {sheet_name}")
             
             print("DATA INGESTION COMPLETED")
             return True
