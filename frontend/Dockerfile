@@ -1,5 +1,5 @@
 # Use an official Node.js runtime as a parent image
-FROM node:14
+FROM node:18
 
 # Set the working directory in the container
 WORKDIR /usr/src/app
@@ -8,13 +8,13 @@ WORKDIR /usr/src/app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install --dev
+RUN npm ci
 
 # Copy the rest of the application files to the container
 COPY . .
 
-# Expose the port the app runs on
+# Expose Vite dev server port
 EXPOSE 3000
 
-# Define the command to run the app using react-scripts
-CMD ["npm", "start"]
+# Start Vite dev server (much lighter than react-scripts)
+CMD ["npm", "run", "dev"]

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Plot from 'react-plotly.js';
 import RFMExport, { Customer } from '../exportcsv';
 
-const backendUrl =
-  process.env.REACT_APP_BACKEND_PROXY || 'http://localhost:8080';
+// Always use relative /api paths - Vite proxy (dev) or NGINX (prod) handles routing
+const API_BASE = '/api/rfm';
 
 const Visuals: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -47,14 +47,14 @@ const Visuals: React.FC = () => {
         setError(null);
 
         // 1. fetch list of countries
-        const countriesRes = await fetch(`${backendUrl}/api/rfm/countries`);
+        const countriesRes = await fetch(`${API_BASE}/countries`);
         if (!countriesRes.ok) throw new Error('Failed to load countries');
         const countriesData: string[] = await countriesRes.json();
         setCountries(countriesData || []);
 
         // 2. fetch initial customers (unfiltered, first page, larger size)
         const customersRes = await fetch(
-          `${backendUrl}/api/rfm/customers?page=0&size=500`
+          `${API_BASE}/customers?page=0&size=500`
         );
         if (!customersRes.ok) throw new Error('Failed to load customers');
         const customersData = await customersRes.json();
@@ -80,9 +80,7 @@ const Visuals: React.FC = () => {
 
       // If no filters selected, fall back to plain /customers
       if (!hasFilters) {
-        const res = await fetch(
-          `${backendUrl}/api/rfm/customers?page=0&size=500`
-        );
+        const res = await fetch(`${API_BASE}/customers?page=0&size=500`);
         if (!res.ok) throw new Error('Failed to load customers');
         const data = await res.json();
         setCustomers(data.customers || []);
@@ -91,14 +89,11 @@ const Visuals: React.FC = () => {
 
       const body = buildFilterRequest();
 
-      const res = await fetch(
-        `${backendUrl}/api/rfm/calculate?page=0&size=500`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }
-      );
+      const res = await fetch(`${API_BASE}/calculate?page=0&size=500`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
 
       if (!res.ok) throw new Error('Failed to apply filters');
       const data = await res.json();

@@ -28,7 +28,7 @@ const RFMExport: React.FC<RFMExportProps> = ({
     // If the parent passes customers (e.g., Visuals page), don't fetch
     if (externalCustomers) return;
 
-    fetch('http://localhost:8080/api/rfm/customers?size=500')
+    fetch('/api/rfm/customers?size=500')
       .then((res) => res.json())
       .then((data) => setCustomers(data.customers))
       .catch((err) => console.error('Failed to fetch RFM data:', err));

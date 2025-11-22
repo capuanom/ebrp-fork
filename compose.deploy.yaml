@@ -122,8 +122,8 @@ services:
     ports:
       - '3000:3000' # Exposes port 3000 on the host and maps it to port 3000 in the container
     environment:
-      # Environment variable for the React service
-      - REACT_APP_BACKEND_PROXY=https://amber.socs.uoguelph.ca # The URL to the backend via reverse proxy
+      # No REACT_APP_BACKEND_PROXY needed - uses relative /api paths via NGINX reverse proxy
+      - NODE_ENV=production
     depends_on:
       - backend # Wait for backend to start
     networks:

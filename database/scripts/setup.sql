@@ -27,7 +27,12 @@ CREATE TABLE clean_transactions(
     Price FLOAT,
     CustomerID INT,
     Country VARCHAR(255),
+    -- Optimized indexes for RFM queries
     INDEX idx_customer_id (CustomerID),
     INDEX idx_customer_country (CustomerID, Country),
-    INDEX idx_date (Year, Month, Day)
-);
+    INDEX idx_customer_date (CustomerID, Year, Month, Day),
+    INDEX idx_customer_country_date (CustomerID, Country, Year, Month, Day),
+    INDEX idx_country (Country),
+    INDEX idx_date (Year, Month, Day),
+    INDEX idx_invoice (Invoice)
+) ENGINE=InnoDB;
