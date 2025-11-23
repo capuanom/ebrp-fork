@@ -245,7 +245,14 @@ const Visuals: React.FC = () => {
       ...c,
       bubbleSize: Math.min(25, Math.sqrt(Math.max(c.monetary ?? 0, 0)) / 5),
     }));
-  }, [rfmData, segmentFilter, monetaryThreshold, minFrequency, maxRecency, topN]);
+  }, [
+    rfmData,
+    segmentFilter,
+    monetaryThreshold,
+    minFrequency,
+    maxRecency,
+    topN,
+  ]);
 
   const filteredMedianRecency = useMemo(
     () => computeMedian(filteredData.map((c) => c.recency)),

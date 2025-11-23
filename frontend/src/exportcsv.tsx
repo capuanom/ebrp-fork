@@ -50,9 +50,7 @@ const RFMExport: React.FC<RFMExportProps> = ({
     ];
 
     const rows = data.map((c) =>
-      headers
-        .map((key) => `"${String(c[key]).replace(/"/g, '""')}"`)
-        .join(',')
+      headers.map((key) => `"${String(c[key]).replace(/"/g, '""')}"`).join(',')
     );
 
     // Combine header + rows
