@@ -71,8 +71,8 @@ describe('Visuals page', () => {
       screen.getByText(/Customer Segment Distribution/i)
     ).toBeInTheDocument();
 
-    // Export component text (uses current filtered customers)
-    expect(screen.getByText(/customers loaded/i)).toBeInTheDocument();
+    // Export control should be present in compact mode
+    expect(screen.getByRole('button', { name: /Download CSV/i })).toBeInTheDocument();
 
     // Country dropdown options from mocked /countries
     expect(
