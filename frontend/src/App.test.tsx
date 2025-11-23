@@ -22,9 +22,13 @@ describe('App routing', () => {
   it('renders the home landing page by default', () => {
     render(<App />);
 
-    expect(screen.getByText(/RFM Customer Insights Dashboard/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/A simple, intuitive tool for exploring customer behaviour/i)
+      screen.getByText(/RFM Customer Insights Dashboard/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /A simple, intuitive tool for exploring customer behaviour/i
+      )
     ).toBeInTheDocument();
   });
 
@@ -33,6 +37,8 @@ describe('App routing', () => {
 
     // Check that navigation elements are present
     expect(screen.getByRole('link', { name: /Home/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Visuals$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /^Visuals$/i })
+    ).toBeInTheDocument();
   });
 });

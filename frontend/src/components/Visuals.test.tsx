@@ -72,7 +72,9 @@ describe('Visuals page', () => {
     ).toBeInTheDocument();
 
     // Export control should be present in compact mode
-    expect(screen.getByRole('button', { name: /Download CSV/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Download CSV/i })
+    ).toBeInTheDocument();
 
     // Country dropdown options from mocked /countries
     expect(
