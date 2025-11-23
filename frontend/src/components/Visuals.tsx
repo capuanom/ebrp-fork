@@ -5,6 +5,14 @@ import RFMExport, { Customer } from '../exportcsv';
 // Always use relative /api paths - Vite proxy (dev) or NGINX (prod) handles routing
 const API_BASE = '/api/rfm';
 
+interface MonthlyRevenue {
+  year: number;
+  month: number;
+  totalRevenue: number;
+  orderCount: number;
+  uniqueCustomers: number;
+}
+
 const Visuals: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [countries, setCountries] = useState<string[]>([]);
@@ -13,6 +21,9 @@ const Visuals: React.FC = () => {
   const [endDate, setEndDate] = useState<string>(''); // yyyy-mm-dd
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  // NEW: monthly revenue state
+  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
 
   // --- helpers to build filter request body for /api/rfm/calculate ---
   const buildFilterRequest = () => {
@@ -39,7 +50,12 @@ const Visuals: React.FC = () => {
     return body;
   };
 
-  // --- initial data load: countries + unfiltered customers ---
+  // Helper for formatting YYYY-MM labels
+  const formatMonthLabel = (year: number, month: number) => {
+    return `${year}-${String(month).padStart(2, '0')}`;
+  };
+
+  // --- initial data load: countries + unfiltered customers + monthly revenue ---
   useEffect(() => {
     const loadInitialData = async () => {
       try {
@@ -59,6 +75,12 @@ const Visuals: React.FC = () => {
         if (!customersRes.ok) throw new Error('Failed to load customers');
         const customersData = await customersRes.json();
         setCustomers(customersData.customers || []);
+
+        // 3. NEW: fetch initial monthly revenue (all countries)
+        const revenueRes = await fetch(`${API_BASE}/monthly-revenue`);
+        if (!revenueRes.ok) throw new Error('Failed to load monthly revenue');
+        const revenueData: MonthlyRevenue[] = await revenueRes.json();
+        setMonthlyRevenue(revenueData || []);
       } catch (err: any) {
         console.error(err);
         setError(err.message || 'Failed to load data');
@@ -78,15 +100,25 @@ const Visuals: React.FC = () => {
 
       const hasFilters = selectedCountry || startDate || endDate;
 
-      // If no filters selected, fall back to plain /customers
+      // If no filters selected, fall back to plain /customers and all-month revenue
       if (!hasFilters) {
-        const res = await fetch(`${API_BASE}/customers?page=0&size=500`);
-        if (!res.ok) throw new Error('Failed to load customers');
-        const data = await res.json();
-        setCustomers(data.customers || []);
+        const customersRes = await fetch(
+          `${API_BASE}/customers?page=0&size=500`
+        );
+        if (!customersRes.ok) throw new Error('Failed to load customers');
+        const customersData = await customersRes.json();
+        setCustomers(customersData.customers || []);
+
+        // reload monthly revenue for all countries
+        const revenueRes = await fetch(`${API_BASE}/monthly-revenue`);
+        if (!revenueRes.ok) throw new Error('Failed to load monthly revenue');
+        const revenueData: MonthlyRevenue[] = await revenueRes.json();
+        setMonthlyRevenue(revenueData || []);
+
         return;
       }
 
+      // 1. Filtered customers (RFM)
       const body = buildFilterRequest();
 
       const res = await fetch(`${API_BASE}/calculate?page=0&size=500`, {
@@ -98,6 +130,19 @@ const Visuals: React.FC = () => {
       if (!res.ok) throw new Error('Failed to apply filters');
       const data = await res.json();
       setCustomers(data.customers || []);
+
+      // 2. NEW: Monthly revenue, filtered only by country (backend only supports country filter)
+      let revenueUrl = `${API_BASE}/monthly-revenue`;
+      if (selectedCountry) {
+        revenueUrl = `${API_BASE}/monthly-revenue?country=${encodeURIComponent(
+          selectedCountry
+        )}`;
+      }
+
+      const revenueRes = await fetch(revenueUrl);
+      if (!revenueRes.ok) throw new Error('Failed to load monthly revenue');
+      const revenueData: MonthlyRevenue[] = await revenueRes.json();
+      setMonthlyRevenue(revenueData || []);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to apply filters');
@@ -143,7 +188,7 @@ const Visuals: React.FC = () => {
       </h1>
       <p style={{ textAlign: 'center', marginBottom: '30px', color: '#555' }}>
         Explore customer behaviour by recency, frequency, monetary value, and
-        segment.
+        segment. Backend also computes monthly revenue over time.
       </p>
 
       {/* Filters */}
@@ -307,7 +352,7 @@ const Visuals: React.FC = () => {
 
       {/* Segment Distribution Bar Chart */}
       {segmentData.length > 0 && (
-        <div>
+        <div style={{ marginBottom: '40px' }}>
           <h2 style={{ marginBottom: '10px' }}>
             Customer Segment Distribution
           </h2>
@@ -338,6 +383,91 @@ const Visuals: React.FC = () => {
                   xaxis: { title: 'Segment' },
                   yaxis: { title: 'Number of customers' },
                   margin: { l: 60, r: 30, t: 50, b: 60 },
+                  autosize: true,
+                } as any
+              }
+              style={{ width: '100%', height: '100%' }}
+              config={{ responsive: true } as any}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* NEW: Monthly Revenue Chart */}
+      {monthlyRevenue.length > 0 && (
+        <div>
+          <h2 style={{ marginBottom: '10px' }}>Monthly Revenue Over Time</h2>
+          <p style={{ marginTop: 0, marginBottom: '10px', color: '#555' }}>
+            Total revenue per month, calculated on the backend. If a country is
+            selected, this view is filtered to that country.
+          </p>
+          <div style={{ width: '100%', height: '350px' }}>
+            <Plot
+              data={
+                [
+                  // Line 1: Revenue
+                  {
+                    x: monthlyRevenue.map((m) =>
+                      formatMonthLabel(m.year, m.month)
+                    ),
+                    y: monthlyRevenue.map((m) => m.totalRevenue),
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: 'Revenue',
+                    yaxis: 'y1',
+                    hovertemplate:
+                      'Month: %{x}<br>Revenue: %{y:.2f}<extra></extra>',
+                  },
+                  // Line 2: Number of orders
+                  {
+                    x: monthlyRevenue.map((m) =>
+                      formatMonthLabel(m.year, m.month)
+                    ),
+                    y: monthlyRevenue.map((m) => m.orderCount),
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: '# Orders',
+                    yaxis: 'y2',
+                    hovertemplate: 'Month: %{x}<br>Orders: %{y}<extra></extra>',
+                  },
+                  // Line 3: Unique customers
+                  {
+                    x: monthlyRevenue.map((m) =>
+                      formatMonthLabel(m.year, m.month)
+                    ),
+                    y: monthlyRevenue.map((m) => m.uniqueCustomers),
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: '# Unique Customers',
+                    yaxis: 'y2',
+                    hovertemplate:
+                      'Month: %{x}<br>Unique customers: %{y}<extra></extra>',
+                  },
+                ] as any
+              }
+              layout={
+                {
+                  title: 'Monthly Revenue, Orders, and Unique Customers',
+                  xaxis: {
+                    title: 'Month',
+                    tickangle: -45,
+                  },
+                  yaxis: {
+                    title: 'Total Revenue',
+                    zeroline: false,
+                  },
+                  yaxis2: {
+                    title: 'Orders / Customers',
+                    overlaying: 'y',
+                    side: 'right',
+                    zeroline: false,
+                  },
+                  legend: {
+                    orientation: 'h',
+                    x: 0,
+                    y: 1.15,
+                  },
+                  margin: { l: 60, r: 60, t: 70, b: 80 },
                   autosize: true,
                 } as any
               }

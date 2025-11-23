@@ -1,5 +1,6 @@
 package services;
 
+import dto.MonthlyRevenue;
 import dto.RfmFilterRequest;
 import dto.RfmResponse;
 import models.RfmMetrics;
@@ -52,4 +53,14 @@ public interface RfmService {
      * @return List of country names
      */
     List<String> getAllCountries();
+
+    /**
+     * Get total revenue per month (all countries)
+     */
+    List<MonthlyRevenue> getMonthlyRevenue();
+
+    /**
+     * Get total revenue per month filtered by country
+     */
+    List<MonthlyRevenue> getMonthlyRevenueByCountry(String country);
 }
