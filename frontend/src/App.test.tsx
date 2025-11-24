@@ -23,7 +23,12 @@ describe('App routing', () => {
     render(<App />);
 
     expect(
-      screen.getByText(/From large and overwhelming spreadsheets/i)
+      screen.getByText(/RFM Customer Insights Dashboard/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /A simple, intuitive tool for exploring customer behaviour/i
+      )
     ).toBeInTheDocument();
   });
 
@@ -31,7 +36,9 @@ describe('App routing', () => {
     render(<App />);
 
     // Check that navigation elements are present
-    expect(screen.getByText(/Home/i)).toBeInTheDocument();
-    expect(screen.getByText(/Visuals/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Home/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /^Visuals$/i })
+    ).toBeInTheDocument();
   });
 });

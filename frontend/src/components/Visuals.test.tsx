@@ -51,8 +51,13 @@ describe('Visuals page', () => {
   it('loads data and shows charts and export section', async () => {
     render(<Visuals />);
 
-    // Basic heading
-    expect(screen.getByText(/RFM Visualizations/i)).toBeInTheDocument();
+    // Shows loading state first
+    expect(screen.getByText(/Loading RFM insights/i)).toBeInTheDocument();
+
+    // Basic heading after data loads
+    await waitFor(() =>
+      expect(screen.getByText(/RFM Visualizations/i)).toBeInTheDocument()
+    );
 
     // Wait for data-dependent UI to appear
     await waitFor(() =>
@@ -66,8 +71,10 @@ describe('Visuals page', () => {
       screen.getByText(/Customer Segment Distribution/i)
     ).toBeInTheDocument();
 
-    // Export component text (uses current filtered customers)
-    expect(screen.getByText(/customers loaded/i)).toBeInTheDocument();
+    // Export control should be present in compact mode
+    expect(
+      screen.getByRole('button', { name: /Download CSV/i })
+    ).toBeInTheDocument();
 
     // Country dropdown options from mocked /countries
     expect(
