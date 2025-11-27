@@ -44,6 +44,7 @@ npm test
 ```
 
 Notable test files:
+
 - `src/App.test.tsx` – Basic routing and homepage smoke checks.
 - `src/components/Navbar.test.tsx` – Navbar links.
 - `src/components/Visuals.test.tsx` – Data loading UI and controls.
@@ -57,4 +58,4 @@ Notable test files:
 
 ## Styling notes
 
-Inline styles for simplicity; charts rely on Recharts and Plotly. Segment colors defined in `Visuals.tsx` under `SEGMENT_COLORS` and reused across charts. Buttons/labels sized up for readability.***
+Inline styles for simplicity; charts rely on Recharts and Plotly. Segment colors defined in `Visuals.tsx` under `SEGMENT_COLORS` and reused across charts. Buttons/labels sized up for readability.\*\*\*
