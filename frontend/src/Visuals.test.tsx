@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
+// Visuals page test exercises initial fetch path and rendering of charts/export
 import Visuals from './Visuals';
 
 // Simple mock dataset matching your Customer type
