@@ -3,6 +3,21 @@ import { render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import App from './App';
 
+// Mock the useBackendStatus hook
+vi.mock('./hooks/useBackendStatus', () => ({
+  useBackendStatus: vi.fn(() => ({
+    apiStatus: '✅ API Connected - All endpoints operational',
+    diagnostics: {
+      overall: 'success',
+      customers: { success: true, message: 'Found 100 customers' },
+      countries: { success: true, message: 'Found 3 countries' },
+    },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  })),
+}));
+
 // Mock react-router-dom to use MemoryRouter instead of BrowserRouter
 vi.mock('react-router-dom', async () => {
   const actual =
