@@ -223,10 +223,9 @@ public class RfmServiceImplTest {
     @Test
 public void testGetMonthlyRevenue() {
     // Arrange: mock the native query result rows
-    List<Object[]> rows = Arrays.asList(
-            new Object[]{2009, 12, 663272.05, 1900L, 1045L},
-            new Object[]{2010, 1, 531952.90, 1500L, 800L}
-    );
+    List<Object[]> rows = new ArrayList<>();
+    rows.add(new Object[]{2009, 12, 663272.05, 1900L, 1045L});
+    rows.add(new Object[]{2010, 1, 531952.90, 1500L, 800L});
 
     when(transactionRepository.calculateMonthlyRevenue()).thenReturn(rows);
 
@@ -257,9 +256,8 @@ public void testGetMonthlyRevenue() {
 @Test
 public void testGetMonthlyRevenueByCountry() {
     // Arrange
-    List<Object[]> rows = List.of(
-            new Object[]{2010, 1, 399196.63, 1200L, 800L}
-    );
+    List<Object[]> rows = new ArrayList<>();
+    rows.add(new Object[]{2010, 1, 399196.63, 1200L, 800L});
 
     when(transactionRepository.calculateMonthlyRevenueByCountry("United Kingdom"))
             .thenReturn(rows);
