@@ -17,7 +17,7 @@ import org.springframework.data.domain.Pageable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-
+import dto.MonthlyRevenue;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -219,4 +219,66 @@ public class RfmServiceImplTest {
 
         assertEquals("New Customers", metrics.getCustomerSegment());
     }
+
+    @Test
+public void testGetMonthlyRevenue() {
+    // Arrange: mock the native query result rows
+    List<Object[]> rows = Arrays.asList(
+            new Object[]{2009, 12, 663272.05, 1900L, 1045L},
+            new Object[]{2010, 1, 531952.90, 1500L, 800L}
+    );
+
+    when(transactionRepository.calculateMonthlyRevenue()).thenReturn(rows);
+
+    // Act
+    List<MonthlyRevenue> result = rfmService.getMonthlyRevenue();
+
+    // Assert
+    assertNotNull(result);
+    assertEquals(2, result.size());
+
+    MonthlyRevenue first = result.get(0);
+    assertEquals(2009, first.getYear());
+    assertEquals(12, first.getMonth());
+    assertEquals(663272.05, first.getTotalRevenue(), 0.0001);
+    assertEquals(1900L, first.getOrderCount());
+    assertEquals(1045L, first.getUniqueCustomers());
+
+    MonthlyRevenue second = result.get(1);
+    assertEquals(2010, second.getYear());
+    assertEquals(1, second.getMonth());
+    assertEquals(531952.90, second.getTotalRevenue(), 0.0001);
+    assertEquals(1500L, second.getOrderCount());
+    assertEquals(800L, second.getUniqueCustomers());
+
+    verify(transactionRepository, times(1)).calculateMonthlyRevenue();
+}
+
+@Test
+public void testGetMonthlyRevenueByCountry() {
+    // Arrange
+    List<Object[]> rows = List.of(
+            new Object[]{2010, 1, 399196.63, 1200L, 800L}
+    );
+
+    when(transactionRepository.calculateMonthlyRevenueByCountry("United Kingdom"))
+            .thenReturn(rows);
+
+    // Act
+    List<MonthlyRevenue> result = rfmService.getMonthlyRevenueByCountry("United Kingdom");
+
+    // Assert
+    assertNotNull(result);
+    assertEquals(1, result.size());
+
+    MonthlyRevenue mr = result.get(0);
+    assertEquals(2010, mr.getYear());
+    assertEquals(1, mr.getMonth());
+    assertEquals(399196.63, mr.getTotalRevenue(), 0.0001);
+    assertEquals(1200L, mr.getOrderCount());
+    assertEquals(800L, mr.getUniqueCustomers());
+
+    verify(transactionRepository, times(1))
+            .calculateMonthlyRevenueByCountry("United Kingdom");
+}
 }
