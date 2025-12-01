@@ -155,7 +155,7 @@ const Visuals: React.FC = () => {
   const [maxRecency, setMaxRecency] = useState<number>(700);
   const [topN, setTopN] = useState<number>(500);
 
-  // NEW: monthly revenue state
+  // monthly revenue state
   const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
 
   // --- helpers to build filter request body for /api/rfm/calculate ---
@@ -169,27 +169,95 @@ const Visuals: React.FC = () => {
     return body;
   };
 
-  const loadCustomers = useCallback(
-    async (body?: any) => {
-      const hasFilters = body && Object.keys(body).length > 0;
-      const url = hasFilters
-        ? `${API_BASE}/calculate?size=5000`
-        : `${API_BASE}/customers?size=5000`;
+  // DEFENSIVE: load customers
+  const loadCustomers = useCallback(async (body?: any) => {
+    const hasFilters = !!(body && Object.keys(body).length > 0);
+    const url = hasFilters
+      ? `${API_BASE}/calculate?size=5000`
+      : `${API_BASE}/customers?size=5000`;
 
-      const res = await fetch(url, {
+    try {
+      const res: any = await fetch(url, {
         method: hasFilters ? 'POST' : 'GET',
         headers: hasFilters ? { 'Content-Type': 'application/json' } : {},
         body: hasFilters ? JSON.stringify(body) : undefined,
       });
 
-      if (!res.ok) {
-        throw new Error('Failed to load customers');
+      if (!res || typeof res.ok !== 'boolean' || !res.ok) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          'Visuals: failed to load customers, falling back to empty list.',
+          res
+        );
+        setRfmData([]);
+        return;
       }
 
       const data = await res.json();
       setRfmData(data.customers || []);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Visuals: error loading customers', err);
+      setRfmData([]);
+    }
+  }, []);
+
+  // DEFENSIVE: load countries
+  const loadCountries = useCallback(async () => {
+    try {
+      const res: any = await fetch(`${API_BASE}/countries`);
+
+      if (!res || typeof res.ok !== 'boolean' || !res.ok) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          'Visuals: failed to load countries, falling back to empty list.',
+          res
+        );
+        setCountries([]);
+        return;
+      }
+
+      const data: string[] = await res.json();
+      setCountries(data || []);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Visuals: error loading countries', err);
+      setCountries([]);
+    }
+  }, []);
+
+  // DEFENSIVE: load monthly revenue (all or per-country)
+  const loadMonthlyRevenue = useCallback(
+    async (country?: string) => {
+      let url = `${API_BASE}/monthly-revenue`;
+      if (country && country !== 'All Countries') {
+        url = `${API_BASE}/monthly-revenue?country=${encodeURIComponent(
+          country
+        )}`;
+      }
+
+      try {
+        const res: any = await fetch(url);
+
+        if (!res || typeof res.ok !== 'boolean' || !res.ok) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            'Visuals: failed to load monthly revenue, falling back to empty list.',
+            res
+          );
+          setMonthlyRevenue([]);
+          return;
+        }
+
+        const data: MonthlyRevenue[] = await res.json();
+        setMonthlyRevenue(data || []);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Visuals: error loading monthly revenue', err);
+        setMonthlyRevenue([]);
+      }
     },
-    [setRfmData]
+    []
   );
 
   // --- initial data load: countries + unfiltered customers + monthly revenue ---
@@ -198,33 +266,24 @@ const Visuals: React.FC = () => {
       setLoading(true);
       setError(null);
 
-      // 1. fetch list of countries
-      const countriesRes = await fetch(`${API_BASE}/countries`);
-      if (!countriesRes.ok) throw new Error('Failed to load countries');
-      const countriesData: string[] = await countriesRes.json();
-      setCountries(countriesData || []);
-
-      // 2. fetch initial customers (unfiltered, large page size)
-      await loadCustomers();
-
-      // 3. fetch initial monthly revenue (all countries)
-      const revenueRes = await fetch(`${API_BASE}/monthly-revenue`);
-      if (!revenueRes.ok) throw new Error('Failed to load monthly revenue');
-      const revenueData: MonthlyRevenue[] = await revenueRes.json();
-      setMonthlyRevenue(revenueData || []);
+      await Promise.all([
+        loadCountries(),
+        loadCustomers(),
+        loadMonthlyRevenue(),
+      ]);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to load data');
     } finally {
       setLoading(false);
     }
-  }, [loadCustomers]);
+  }, [loadCountries, loadCustomers, loadMonthlyRevenue]);
 
   useEffect(() => {
-    loadInitialData();
+    void loadInitialData();
   }, [loadInitialData]);
 
-  // --- apply filters using POST /api/rfm/calculate ---
+  // --- apply filters using POST /api/rfm/calculate + monthly revenue ---
   const applyFilters = async () => {
     try {
       setLoading(true);
@@ -232,35 +291,16 @@ const Visuals: React.FC = () => {
 
       const hasFilters = !!selectedCountry;
 
-      // If no filters selected, fall back to plain /customers and all-month revenue
       if (!hasFilters) {
-        await loadCustomers();
-
-        // reload monthly revenue for all countries
-        const revenueRes = await fetch(`${API_BASE}/monthly-revenue`);
-        if (!revenueRes.ok) throw new Error('Failed to load monthly revenue');
-        const revenueData: MonthlyRevenue[] = await revenueRes.json();
-        setMonthlyRevenue(revenueData || []);
-
+        await Promise.all([loadCustomers(), loadMonthlyRevenue()]);
         return;
       }
 
-      // 1. Filtered customers (RFM)
       const body = buildFilterRequest();
-      await loadCustomers(body);
-
-      // 2. Monthly revenue, filtered only by country (backend only supports country filter)
-      let revenueUrl = `${API_BASE}/monthly-revenue`;
-      if (selectedCountry) {
-        revenueUrl = `${API_BASE}/monthly-revenue?country=${encodeURIComponent(
-          selectedCountry
-        )}`;
-      }
-
-      const revenueRes = await fetch(revenueUrl);
-      if (!revenueRes.ok) throw new Error('Failed to load monthly revenue');
-      const revenueData: MonthlyRevenue[] = await revenueRes.json();
-      setMonthlyRevenue(revenueData || []);
+      await Promise.all([
+        loadCustomers(body),
+        loadMonthlyRevenue(selectedCountry),
+      ]);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to apply filters');
@@ -701,7 +741,7 @@ const Visuals: React.FC = () => {
         </div>
       )}
 
-      {/* NEW: Monthly Revenue Chart */}
+      {/* Monthly Revenue Chart */}
       {monthlyRevenue.length > 0 && (
         <div>
           <h2 style={{ marginBottom: '10px' }}>Monthly Revenue Over Time</h2>
@@ -713,7 +753,7 @@ const Visuals: React.FC = () => {
             <Plot
               data={
                 [
-                  // Line 1: Revenue
+                  // Revenue
                   {
                     x: monthlyRevenue.map((m) =>
                       formatMonthLabel(m.year, m.month)
@@ -726,7 +766,7 @@ const Visuals: React.FC = () => {
                     hovertemplate:
                       'Month: %{x}<br>Revenue: %{y:.2f}<extra></extra>',
                   },
-                  // Line 2: Number of orders
+                  // Orders
                   {
                     x: monthlyRevenue.map((m) =>
                       formatMonthLabel(m.year, m.month)
@@ -738,7 +778,7 @@ const Visuals: React.FC = () => {
                     yaxis: 'y2',
                     hovertemplate: 'Month: %{x}<br>Orders: %{y}<extra></extra>',
                   },
-                  // Line 3: Unique customers
+                  // Unique customers
                   {
                     x: monthlyRevenue.map((m) =>
                       formatMonthLabel(m.year, m.month)
