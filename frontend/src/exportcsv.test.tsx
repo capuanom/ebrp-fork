@@ -20,7 +20,7 @@ describe('RFMExport', () => {
 
     expect(screen.getByText(/RFM Customer Data/i)).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Export CSV/i })
+      screen.getByRole('button', { name: /Download CSV/i })
     ).toBeInTheDocument();
     expect(screen.getByText(/1 customers loaded/i)).toBeInTheDocument();
   });

@@ -3,6 +3,21 @@ import { render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import App from './App';
 
+// Mock the useBackendStatus hook
+vi.mock('./hooks/useBackendStatus', () => ({
+  useBackendStatus: vi.fn(() => ({
+    apiStatus: '✅ API Connected - All endpoints operational',
+    diagnostics: {
+      overall: 'success',
+      customers: { success: true, message: 'Found 100 customers' },
+      countries: { success: true, message: 'Found 3 countries' },
+    },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  })),
+}));
+
 // Mock react-router-dom to use MemoryRouter instead of BrowserRouter
 vi.mock('react-router-dom', async () => {
   const actual =
@@ -23,7 +38,12 @@ describe('App routing', () => {
     render(<App />);
 
     expect(
-      screen.getByText(/From large and overwhelming spreadsheets/i)
+      screen.getByText(/RFM Customer Insights Dashboard/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /A simple, intuitive tool for exploring customer behaviour/i
+      )
     ).toBeInTheDocument();
   });
 
@@ -31,7 +51,9 @@ describe('App routing', () => {
     render(<App />);
 
     // Check that navigation elements are present
-    expect(screen.getByText(/Home/i)).toBeInTheDocument();
-    expect(screen.getByText(/Visuals/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Home/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /^Visuals$/i })
+    ).toBeInTheDocument();
   });
 });
