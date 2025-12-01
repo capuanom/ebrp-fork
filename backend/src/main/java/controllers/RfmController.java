@@ -5,6 +5,7 @@ import dto.RfmResponse;
 import dto.MonthlyRevenue;
 import models.RfmMetrics;
 import services.RfmService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
@@ -35,8 +36,8 @@ public class RfmController {
      */
     @GetMapping("/customers")
     public ResponseEntity<RfmResponse> getAllCustomersRfm(
-            @RequestParam(defaultValue = DEFAULT_PAGE) int page,
-            @RequestParam(defaultValue = DEFAULT_SIZE) int size) {
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size);
             RfmResponse response = rfmService.calculateAllCustomersRfm(pageable);
@@ -48,8 +49,6 @@ public class RfmController {
     }
 
     // Constants for default values
-    private static final String DEFAULT_PAGE = "0";
-    private static final String DEFAULT_SIZE = "20";
 
     /**
      * POST /api/rfm/calculate
