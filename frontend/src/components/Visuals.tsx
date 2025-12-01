@@ -227,38 +227,35 @@ const Visuals: React.FC = () => {
   }, []);
 
   // DEFENSIVE: load monthly revenue (all or per-country)
-  const loadMonthlyRevenue = useCallback(
-    async (country?: string) => {
-      let url = `${API_BASE}/monthly-revenue`;
-      if (country && country !== 'All Countries') {
-        url = `${API_BASE}/monthly-revenue?country=${encodeURIComponent(
-          country
-        )}`;
-      }
+  const loadMonthlyRevenue = useCallback(async (country?: string) => {
+    let url = `${API_BASE}/monthly-revenue`;
+    if (country && country !== 'All Countries') {
+      url = `${API_BASE}/monthly-revenue?country=${encodeURIComponent(
+        country
+      )}`;
+    }
 
-      try {
-        const res: any = await fetch(url);
+    try {
+      const res: any = await fetch(url);
 
-        if (!res || typeof res.ok !== 'boolean' || !res.ok) {
-          // eslint-disable-next-line no-console
-          console.warn(
-            'Visuals: failed to load monthly revenue, falling back to empty list.',
-            res
-          );
-          setMonthlyRevenue([]);
-          return;
-        }
-
-        const data: MonthlyRevenue[] = await res.json();
-        setMonthlyRevenue(data || []);
-      } catch (err) {
+      if (!res || typeof res.ok !== 'boolean' || !res.ok) {
         // eslint-disable-next-line no-console
-        console.error('Visuals: error loading monthly revenue', err);
+        console.warn(
+          'Visuals: failed to load monthly revenue, falling back to empty list.',
+          res
+        );
         setMonthlyRevenue([]);
+        return;
       }
-    },
-    []
-  );
+
+      const data: MonthlyRevenue[] = await res.json();
+      setMonthlyRevenue(data || []);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Visuals: error loading monthly revenue', err);
+      setMonthlyRevenue([]);
+    }
+  }, []);
 
   // --- initial data load: countries + unfiltered customers + monthly revenue ---
   const loadInitialData = useCallback(async () => {
