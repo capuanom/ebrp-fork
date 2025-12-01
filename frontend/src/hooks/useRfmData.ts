@@ -75,28 +75,56 @@ const useRfmData = () => {
     return body;
   }, [selectedCountry]);
 
-  const loadCustomers = useCallback(
-    async (body?: any) => {
-      const hasFilters = body && Object.keys(body).length > 0;
-      const url = hasFilters
-        ? `${API_BASE}/calculate?size=5000`
-        : `${API_BASE}/customers?size=5000`;
+  const loadCustomers = useCallback(async (body?: any) => {
+    const hasFilters = !!(body && Object.keys(body).length > 0);
+    const url = hasFilters
+      ? `${API_BASE}/calculate?size=5000`
+      : `${API_BASE}/customers?size=5000`;
 
-      const res = await fetch(url, {
+    try {
+      const res: any = await fetch(url, {
         method: hasFilters ? 'POST' : 'GET',
         headers: hasFilters ? { 'Content-Type': 'application/json' } : {},
         body: hasFilters ? JSON.stringify(body) : undefined,
       });
 
-      if (!res.ok) {
-        throw new Error('Failed to load customers');
+      if (!res || typeof res.ok !== 'boolean' || !res.ok) {
+        console.warn(
+          'useRfmData: failed to load customers, falling back to empty list.',
+          res
+        );
+        setRfmData([]);
+        return;
       }
 
       const data = await res.json();
       setRfmData(data.customers || []);
-    },
-    [setRfmData]
-  );
+    } catch (err) {
+      console.error('useRfmData: error loading customers', err);
+      setRfmData([]);
+    }
+  }, []);
+
+  const loadCountries = useCallback(async () => {
+    try {
+      const res: any = await fetch(`${API_BASE}/countries`);
+
+      if (!res || typeof res.ok !== 'boolean' || !res.ok) {
+        console.warn(
+          'useRfmData: failed to load countries, falling back to empty list.',
+          res
+        );
+        setCountries([]);
+        return;
+      }
+
+      const data: string[] = await res.json();
+      setCountries(data || []);
+    } catch (err) {
+      console.error('useRfmData: error loading countries', err);
+      setCountries([]);
+    }
+  }, []);
 
   const loadMonthlyRevenue = useCallback(
     async (country?: string) => {
@@ -108,14 +136,16 @@ const useRfmData = () => {
 
         const revenueRes = await fetch(revenueUrl);
         if (!revenueRes.ok) {
-          console.warn('Monthly revenue endpoint unavailable or returned error');
+          console.warn(
+            'useRfmData: monthly revenue endpoint unavailable or returned error'
+          );
           setMonthlyRevenue([]);
           return;
         }
         const revenueData: MonthlyRevenue[] = await revenueRes.json();
         setMonthlyRevenue(revenueData || []);
       } catch (err) {
-        console.warn('Failed to load monthly revenue', err);
+        console.warn('useRfmData: failed to load monthly revenue', err);
         setMonthlyRevenue([]);
       }
     },
@@ -127,23 +157,21 @@ const useRfmData = () => {
       setLoading(true);
       setError(null);
 
-      const countriesRes = await fetch(`${API_BASE}/countries`);
-      if (!countriesRes.ok) throw new Error('Failed to load countries');
-      const countriesData: string[] = await countriesRes.json();
-      setCountries(countriesData || []);
-
-      await loadCustomers();
-      await loadMonthlyRevenue();
+      await Promise.all([
+        loadCountries(),
+        loadCustomers(),
+        loadMonthlyRevenue(),
+      ]);
     } catch (err: any) {
-      console.error(err);
+      console.error('useRfmData: loadInitialData', err);
       setError(err.message || 'Failed to load data');
     } finally {
       setLoading(false);
     }
-  }, [loadCustomers, loadMonthlyRevenue]);
+  }, [loadCountries, loadCustomers, loadMonthlyRevenue]);
 
   useEffect(() => {
-    loadInitialData();
+    void loadInitialData();
   }, [loadInitialData]);
 
   const applyFilters = useCallback(async () => {
@@ -154,15 +182,16 @@ const useRfmData = () => {
       const hasFilters = !!selectedCountry;
 
       if (!hasFilters) {
-        await loadCustomers();
-        await loadMonthlyRevenue();
+        await Promise.all([loadCustomers(), loadMonthlyRevenue()]);
         return;
       }
 
-      await loadCustomers(buildFilterRequest());
-      await loadMonthlyRevenue(selectedCountry);
+      await Promise.all([
+        loadCustomers(buildFilterRequest()),
+        loadMonthlyRevenue(selectedCountry),
+      ]);
     } catch (err: any) {
-      console.error(err);
+      console.error('useRfmData: applyFilters', err);
       setError(err.message || 'Failed to apply filters');
     } finally {
       setLoading(false);
