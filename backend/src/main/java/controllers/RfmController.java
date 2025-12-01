@@ -35,16 +35,21 @@ public class RfmController {
      */
     @GetMapping("/customers")
     public ResponseEntity<RfmResponse> getAllCustomersRfm(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = DEFAULT_PAGE) int page,
+            @RequestParam(defaultValue = DEFAULT_SIZE) int size) {
         try {
             Pageable pageable = PageRequest.of(page, size);
             RfmResponse response = rfmService.calculateAllCustomersRfm(pageable);
             return ResponseEntity.ok(response);
-        } catch (Exception e) {
+        } catch (Exception e) { // Keeping generic Exception
+            logger.error("Error calculating all customers RFM", e); // Added logging
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
+
+    // Constants for default values
+    private static final String DEFAULT_PAGE = "0";
+    private static final String DEFAULT_SIZE = "20";
 
     /**
      * POST /api/rfm/calculate

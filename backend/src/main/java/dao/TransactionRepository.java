@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -160,25 +162,24 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
          * Calculate RFM metrics filtered by country and date range with pagination -
          * OPTIMIZED
          */
-        @Query(value = "SELECT " +
-                        "t.CustomerID as customerId, " +
-                        "t.Country as country, " +
-                        "MAX(t.Year * 10000 + t.Month * 100 + t.Day) as maxDateInt, " +
-                        "COUNT(DISTINCT t.Invoice) as transactionCount, " +
-                        "SUM(t.Quantity * t.Price) as totalAmount " +
-                        "FROM clean_transactions t " +
-                        "WHERE t.CustomerID IS NOT NULL " +
-                        "AND t.Country = :country " +
-                        "AND (t.Year * 10000 + t.Month * 100 + t.Day) BETWEEN :startDate AND :endDate " +
-                        "GROUP BY t.CustomerID, t.Country " +
-                        "ORDER BY t.CustomerID " +
-                        "LIMIT :limit OFFSET :offset", nativeQuery = true)
-        List<Object[]> calculateRfmMetricsByCountryAndDateRangePaginated(
+        @Query(value = """
+                        SELECT
+                            t.CustomerID as customerId,
+                            t.Country as country,
+                            MAX(t.Year * 10000 + t.Month * 100 + t.Day) as maxDateInt,
+                            COUNT(DISTINCT t.Invoice) as transactionCount,
+                            SUM(t.Quantity * t.Price) as totalAmount
+                        FROM clean_transactions t
+                        WHERE t.CustomerID IS NOT NULL
+                        AND t.Country = :country
+                        AND (t.Year * 10000 + t.Month * 100 + t.Day) BETWEEN :startDate AND :endDate
+                        GROUP BY t.CustomerID, t.Country
+                        """, nativeQuery = true)
+        Page<Object[]> calculateRfmMetricsByCountryAndDateRange(
                         @Param("country") String country,
                         @Param("startDate") int startDate,
                         @Param("endDate") int endDate,
-                        @Param("limit") int limit,
-                        @Param("offset") int offset);
+                        Pageable pageable);
 
         /**
          * Count distinct customers - OPTIMIZED
