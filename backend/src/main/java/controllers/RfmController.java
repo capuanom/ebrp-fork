@@ -5,12 +5,15 @@ import dto.RfmResponse;
 import dto.MonthlyRevenue;
 import models.RfmMetrics;
 import services.RfmService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
@@ -21,6 +24,8 @@ import java.util.List;
 @RequestMapping("/api/rfm")
 @CrossOrigin(origins = "*") // Allow frontend access
 public class RfmController {
+
+    private static final Logger logger = LoggerFactory.getLogger(RfmController.class);
 
     @Autowired
     private RfmService rfmService;
@@ -41,10 +46,13 @@ public class RfmController {
             Pageable pageable = PageRequest.of(page, size);
             RfmResponse response = rfmService.calculateAllCustomersRfm(pageable);
             return ResponseEntity.ok(response);
-        } catch (Exception e) {
+        } catch (Exception e) { // Keeping generic Exception
+            logger.error("Error calculating all customers RFM", e); // Added logging
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
+
+    // Constants for default values
 
     /**
      * POST /api/rfm/calculate
