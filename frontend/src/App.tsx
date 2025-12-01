@@ -2,7 +2,8 @@ import './index.css';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import Navbar from './components/Navbar';
-import Visuals from './components/Visuals';
+// Visuals is a top-level page now (charts + filters compose from components)
+import Visuals from './Visuals';
 import { useBackendStatus } from './hooks/useBackendStatus';
 
 function LandingPage() {

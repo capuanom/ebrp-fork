@@ -213,4 +213,37 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                         @Param("country") String country,
                         @Param("startDate") int startDate,
                         @Param("endDate") int endDate);
+
+        /**
+         * Total revenue per month (all countries),
+         * plus number of orders and unique customers.
+         */
+        @Query(value = "SELECT " +
+                        "Year AS year, " +
+                        "Month AS month, " +
+                        "SUM(Quantity * Price) AS totalRevenue, " +
+                        "COUNT(DISTINCT Invoice) AS orderCount, " +
+                        "COUNT(DISTINCT CustomerID) AS uniqueCustomers " +
+                        "FROM clean_transactions " +
+                        "WHERE CustomerID IS NOT NULL " +
+                        "GROUP BY Year, Month " +
+                        "ORDER BY Year, Month", nativeQuery = true)
+        List<Object[]> calculateMonthlyRevenue();
+
+        /**
+         * Total revenue per month for a specific country,
+         * plus number of orders and unique customers.
+         */
+        @Query(value = "SELECT " +
+                        "Year AS year, " +
+                        "Month AS month, " +
+                        "SUM(Quantity * Price) AS totalRevenue, " +
+                        "COUNT(DISTINCT Invoice) AS orderCount, " +
+                        "COUNT(DISTINCT CustomerID) AS uniqueCustomers " +
+                        "FROM clean_transactions " +
+                        "WHERE CustomerID IS NOT NULL " +
+                        "AND Country = :country " +
+                        "GROUP BY Year, Month " +
+                        "ORDER BY Year, Month", nativeQuery = true)
+        List<Object[]> calculateMonthlyRevenueByCountry(@Param("country") String country);
 }
