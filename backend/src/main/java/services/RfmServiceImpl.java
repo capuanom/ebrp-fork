@@ -3,6 +3,7 @@ package services;
 import dao.TransactionRepository;
 import dto.RfmFilterRequest;
 import dto.RfmResponse;
+import dto.MonthlyRevenue;
 import models.RfmMetrics;
 import models.Transaction;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,8 +45,14 @@ public class RfmServiceImpl implements RfmService {
             }
         }
 
-        return new RfmResponse(rfmMetrics, rfmMetrics.size(), "None",
-                pageable.getPageNumber(), pageable.getPageSize(), totalPages, totalElements);
+        return new RfmResponse(
+                rfmMetrics,
+                rfmMetrics.size(),
+                "None",
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                totalPages,
+                totalElements);
     }
 
     @Override
@@ -53,7 +60,6 @@ public class RfmServiceImpl implements RfmService {
         boolean hasDateFilter = filterRequest.getStartYear() != null && filterRequest.getEndYear() != null;
         boolean hasCountryFilter = filterRequest.getCountry() != null && !filterRequest.getCountry().isEmpty();
 
-        // Get total count efficiently based on filters
         long totalElements;
         List<Object[]> results;
 
@@ -101,7 +107,6 @@ public class RfmServiceImpl implements RfmService {
 
         int totalPages = (int) Math.ceil((double) totalElements / pageable.getPageSize());
 
-        // Convert results to RfmMetrics
         List<RfmMetrics> rfmMetrics = new ArrayList<>();
         for (Object[] row : results) {
             RfmMetrics metrics = convertToRfmMetrics(row, referenceDate);
@@ -111,8 +116,14 @@ public class RfmServiceImpl implements RfmService {
         }
 
         String filterDescription = buildFilterDescription(filterRequest);
-        return new RfmResponse(rfmMetrics, rfmMetrics.size(), filterDescription,
-                pageable.getPageNumber(), pageable.getPageSize(), totalPages, totalElements);
+        return new RfmResponse(
+                rfmMetrics,
+                rfmMetrics.size(),
+                filterDescription,
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                totalPages,
+                totalElements);
     }
 
     @Override
@@ -124,7 +135,6 @@ public class RfmServiceImpl implements RfmService {
     public RfmMetrics calculateCustomerRfm(Long customerId, RfmFilterRequest filterRequest) {
         List<Transaction> transactions;
 
-        // Get transactions based on filters
         if (filterRequest != null) {
             transactions = getFilteredTransactions(customerId, filterRequest);
         } else {
@@ -135,12 +145,10 @@ public class RfmServiceImpl implements RfmService {
             return null;
         }
 
-        // Calculate RFM metrics
         Integer recency = calculateRecency(transactions);
         Integer frequency = calculateFrequency(transactions);
         Double monetary = calculateMonetary(transactions);
 
-        // Get customer's country (from first transaction)
         String country = transactions.get(0).getCountry();
 
         return new RfmMetrics(customerId, country, recency, frequency, monetary);
@@ -151,9 +159,8 @@ public class RfmServiceImpl implements RfmService {
         return transactionRepository.findAllCountries();
     }
 
-    /**
-     * Get filtered transactions based on filter request
-     */
+    // ========= helper methods for customer-level RFM =========
+
     private List<Transaction> getFilteredTransactions(Long customerId, RfmFilterRequest filterRequest) {
         boolean hasDateFilter = filterRequest.getStartYear() != null &&
                 filterRequest.getEndYear() != null;
@@ -186,15 +193,11 @@ public class RfmServiceImpl implements RfmService {
         }
     }
 
-    /**
-     * Calculate recency: days since last purchase
-     */
     private Integer calculateRecency(List<Transaction> transactions) {
         if (transactions.isEmpty()) {
             return null;
         }
 
-        // Find the most recent transaction date
         LocalDate mostRecentDate = transactions.stream()
                 .map(t -> LocalDate.of(t.getYear(), t.getMonth(), t.getDay()))
                 .max(LocalDate::compareTo)
@@ -204,7 +207,6 @@ public class RfmServiceImpl implements RfmService {
             return null;
         }
 
-        // Get the reference date (most recent date in entire dataset)
         Integer maxDateInt = transactionRepository.findMaxTransactionDate();
         if (maxDateInt == null) {
             return null;
@@ -215,34 +217,23 @@ public class RfmServiceImpl implements RfmService {
         int day = maxDateInt % 100;
         LocalDate referenceDate = LocalDate.of(year, month, day);
 
-        // Calculate days between most recent purchase and reference date
         long daysBetween = ChronoUnit.DAYS.between(mostRecentDate, referenceDate);
         return (int) daysBetween;
     }
 
-    /**
-     * Calculate frequency: total number of transactions
-     */
     private Integer calculateFrequency(List<Transaction> transactions) {
-        // Count distinct invoices (one invoice = one transaction)
         return (int) transactions.stream()
                 .map(Transaction::getInvoice)
                 .distinct()
                 .count();
     }
 
-    /**
-     * Calculate monetary: total amount spent
-     */
     private Double calculateMonetary(List<Transaction> transactions) {
         return transactions.stream()
                 .mapToDouble(Transaction::getTotalAmount)
                 .sum();
     }
 
-    /**
-     * Build a human-readable description of applied filters
-     */
     private String buildFilterDescription(RfmFilterRequest filterRequest) {
         if (filterRequest == null) {
             return "None";
@@ -269,10 +260,6 @@ public class RfmServiceImpl implements RfmService {
         return filters.isEmpty() ? "None" : String.join(", ", filters);
     }
 
-    /**
-     * Convert database result row to RfmMetrics object
-     * Row format: customerId, country, maxDateInt, transactionCount, totalAmount
-     */
     private RfmMetrics convertToRfmMetrics(Object[] row, LocalDate referenceDate) {
         if (row == null || row.length < 5) {
             return null;
@@ -285,21 +272,16 @@ public class RfmServiceImpl implements RfmService {
             Integer frequency = ((Number) row[3]).intValue();
             Double monetary = ((Number) row[4]).doubleValue();
 
-            // Calculate recency from maxDateInt
             LocalDate lastPurchaseDate = parseDate(maxDateInt);
             Integer recency = (int) ChronoUnit.DAYS.between(lastPurchaseDate, referenceDate);
 
             return new RfmMetrics(customerId, country, recency, frequency, monetary);
         } catch (Exception e) {
-            // Log error and skip this record
             System.err.println("Error converting row to RfmMetrics: " + e.getMessage());
             return null;
         }
     }
 
-    /**
-     * Parse date integer (YYYYMMDD format) to LocalDate
-     */
     private LocalDate parseDate(Integer dateInt) {
         if (dateInt == null) {
             return LocalDate.now();
@@ -310,10 +292,54 @@ public class RfmServiceImpl implements RfmService {
         return LocalDate.of(year, month, day);
     }
 
-    /**
-     * Calculate date integer in YYYYMMDD format
-     */
     private int calculateDateInt(Integer year, Integer month, Integer day) {
         return year * 10000 + month * 100 + day;
+    }
+
+    @Override
+    public List<MonthlyRevenue> getMonthlyRevenue() {
+        List<Object[]> rows = transactionRepository.calculateMonthlyRevenue();
+        return convertToMonthlyRevenue(rows);
+    }
+
+    @Override
+    public List<MonthlyRevenue> getMonthlyRevenueByCountry(String country) {
+        List<Object[]> rows = transactionRepository.calculateMonthlyRevenueByCountry(country);
+        return convertToMonthlyRevenue(rows);
+    }
+
+    /**
+     * Convert raw monthly revenue rows to DTOs.
+     * Row format: year, month, totalRevenue, orderCount, uniqueCustomers
+     */
+    /**
+     * Convert raw monthly revenue rows to DTOs.
+     * Row format: year, month, totalRevenue, orderCount, uniqueCustomers
+     */
+    private List<MonthlyRevenue> convertToMonthlyRevenue(List<Object[]> rows) {
+        List<MonthlyRevenue> result = new ArrayList<>();
+        if (rows == null) {
+            return result;
+        }
+
+        for (Object[] row : rows) {
+            try {
+                int year = ((Number) row[0]).intValue();
+                int month = ((Number) row[1]).intValue();
+                double totalRevenue = row[2] != null ? ((Number) row[2]).doubleValue() : 0.0;
+                long orderCount = row[3] != null ? ((Number) row[3]).longValue() : 0L;
+                long uniqueCustomers = row[4] != null ? ((Number) row[4]).longValue() : 0L;
+
+                result.add(new MonthlyRevenue(
+                        year,
+                        month,
+                        totalRevenue,
+                        orderCount,
+                        uniqueCustomers));
+            } catch (Exception e) {
+                System.err.println("Error converting row to MonthlyRevenue: " + e.getMessage());
+            }
+        }
+        return result;
     }
 }

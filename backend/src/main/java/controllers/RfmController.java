@@ -2,6 +2,7 @@ package controllers;
 
 import dto.RfmFilterRequest;
 import dto.RfmResponse;
+import dto.MonthlyRevenue;
 import models.RfmMetrics;
 import services.RfmService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -122,6 +123,29 @@ public class RfmController {
         try {
             List<String> countries = rfmService.getAllCountries();
             return ResponseEntity.ok(countries);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    /**
+     * GET /api/rfm/monthly-revenue
+     * Get total revenue per month, optionally filtered by country
+     *
+     * @param country Optional country filter
+     * @return List of monthly revenue records
+     */
+    @GetMapping("/monthly-revenue")
+    public ResponseEntity<List<MonthlyRevenue>> getMonthlyRevenue(
+            @RequestParam(required = false) String country) {
+        try {
+            List<MonthlyRevenue> result;
+            if (country != null && !country.isEmpty() && !"All Countries".equalsIgnoreCase(country)) {
+                result = rfmService.getMonthlyRevenueByCountry(country);
+            } else {
+                result = rfmService.getMonthlyRevenue();
+            }
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
