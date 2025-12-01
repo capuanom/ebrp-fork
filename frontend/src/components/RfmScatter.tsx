@@ -102,10 +102,18 @@ const RfmScatter: React.FC<RfmScatterProps> = ({
           />
           <ZAxis type="number" dataKey="bubbleSize" range={[0, 25]} />
           {medianRecency !== null && (
-            <ReferenceLine x={medianRecency} stroke="#aaa" strokeDasharray="3 3" />
+            <ReferenceLine
+              x={medianRecency}
+              stroke="#aaa"
+              strokeDasharray="3 3"
+            />
           )}
           {medianFrequency !== null && (
-            <ReferenceLine y={medianFrequency} stroke="#aaa" strokeDasharray="3 3" />
+            <ReferenceLine
+              y={medianFrequency}
+              stroke="#aaa"
+              strokeDasharray="3 3"
+            />
           )}
           <RechartsTooltip
             content={<ScatterTooltip />}
