@@ -1,5 +1,6 @@
 import React from 'react';
 import FilterBar from './components/FilterBar';
+import MonthlyTrendChart from './components/MonthlyTrendChart';
 import RfmScatter from './components/RfmScatter';
 import SegmentDistribution from './components/SegmentDistribution';
 import useRfmData, { SEGMENT_COLORS } from './hooks/useRfmData';
@@ -72,6 +73,7 @@ const Visuals: React.FC = () => {
     segmentData,
     segmentFilter,
     selectedCountry,
+    monthlyRevenue,
     setMaxRecency,
     setMinFrequency,
     setMonetaryThreshold,
@@ -169,6 +171,10 @@ const Visuals: React.FC = () => {
           segmentData={segmentData}
           segmentColors={SEGMENT_COLORS}
         />
+      )}
+
+      {monthlyRevenue.length > 0 && (
+        <MonthlyTrendChart monthlyRevenue={monthlyRevenue} />
       )}
     </div>
   );

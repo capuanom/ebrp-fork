@@ -3,6 +3,14 @@ import { Customer } from '../exportcsv';
 
 const API_BASE = '/api/rfm';
 
+export type MonthlyRevenue = {
+  year: number;
+  month: number;
+  totalRevenue: number;
+  orderCount: number;
+  uniqueCustomers: number;
+};
+
 const computeMedian = (values: number[]): number | null => {
   const filtered = values
     .filter((v) => typeof v === 'number' && !Number.isNaN(v))
@@ -53,6 +61,7 @@ const useRfmData = () => {
   const [minFrequency, setMinFrequency] = useState<number>(1);
   const [maxRecency, setMaxRecency] = useState<number>(700);
   const [topN, setTopN] = useState<number>(500);
+  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,6 +98,30 @@ const useRfmData = () => {
     [setRfmData]
   );
 
+  const loadMonthlyRevenue = useCallback(
+    async (country?: string) => {
+      try {
+        let revenueUrl = `${API_BASE}/monthly-revenue`;
+        if (country) {
+          revenueUrl = `${revenueUrl}?country=${encodeURIComponent(country)}`;
+        }
+
+        const revenueRes = await fetch(revenueUrl);
+        if (!revenueRes.ok) {
+          console.warn('Monthly revenue endpoint unavailable or returned error');
+          setMonthlyRevenue([]);
+          return;
+        }
+        const revenueData: MonthlyRevenue[] = await revenueRes.json();
+        setMonthlyRevenue(revenueData || []);
+      } catch (err) {
+        console.warn('Failed to load monthly revenue', err);
+        setMonthlyRevenue([]);
+      }
+    },
+    [setMonthlyRevenue]
+  );
+
   const loadInitialData = useCallback(async () => {
     try {
       setLoading(true);
@@ -100,13 +133,14 @@ const useRfmData = () => {
       setCountries(countriesData || []);
 
       await loadCustomers();
+      await loadMonthlyRevenue();
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to load data');
     } finally {
       setLoading(false);
     }
-  }, [loadCustomers]);
+  }, [loadCustomers, loadMonthlyRevenue]);
 
   useEffect(() => {
     loadInitialData();
@@ -121,10 +155,12 @@ const useRfmData = () => {
 
       if (!hasFilters) {
         await loadCustomers();
+        await loadMonthlyRevenue();
         return;
       }
 
       await loadCustomers(buildFilterRequest());
+      await loadMonthlyRevenue(selectedCountry);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to apply filters');
@@ -218,6 +254,7 @@ const useRfmData = () => {
     segmentData,
     segmentFilter,
     selectedCountry,
+    monthlyRevenue,
     setMaxRecency,
     setMinFrequency,
     setMonetaryThreshold,
